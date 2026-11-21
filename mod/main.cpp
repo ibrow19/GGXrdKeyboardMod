@@ -5,6 +5,8 @@
 #include <hidusage.h>
 #include <detours.h>
 
+static constexpr char AppName[] = "XrdKeyboardMod";
+
 struct KeyBuffer
 {
     static constexpr DWORD KeyCount = 256;
@@ -16,7 +18,6 @@ struct InputState
     static constexpr DWORD BufferCount = 2;
     KeyBuffer buffers[BufferCount];
     DWORD activeBuffer = 0;
-    RAWINPUTDEVICE keyInput;
 };
 static InputState GInputState = {};
 
@@ -32,8 +33,44 @@ struct Detourer
 ViewportWndProcFunc Detourer::realViewportWndProc = nullptr;
 ProcessDeferredMessagesFunc Detourer::realProcessDeferredMessages = nullptr;
 
+static void LastErrorMessageBox()
+{
+    LPVOID message;
+    DWORD error = GetLastError();
+    FormatMessage(
+            FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+            NULL,
+            error,
+            MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
+            (LPTSTR)&message,
+            0, NULL);
+    MessageBox(NULL, (LPCTSTR)message, AppName, MB_OK);
+    LocalFree(message);
+}
+
 LONG Detourer::DetourViewportWndProc(UINT message, WPARAM wParam, LPARAM lParam)
 {
+    if (message == WM_KEYDOWN)
+    {
+
+        RAWINPUT rawInput;
+        UINT inputSize = sizeof(rawInput);
+        UINT result = GetRawInputData((HRAWINPUT)lParam, RID_INPUT, &rawInput, &inputSize, sizeof(RAWINPUTHEADER));
+        if (result == -1)
+        {
+            LastErrorMessageBox();
+        }
+        else if (result > 0 && rawInput.header.dwType == RIM_TYPEKEYBOARD)
+        {
+            RAWKEYBOARD& rawKey = rawInput.data.keyboard;
+            if (!(rawKey.Flags & RI_KEY_BREAK) && (rawKey.VKey == 0x048))
+            {
+                MessageBox(NULL, "K pressed", AppName, MB_OK);
+            }
+        }
+
+    }
+
     return realViewportWndProc(this, message, wParam, lParam);
 }
 
@@ -55,17 +92,7 @@ static void MakeRegionWritable(DWORD base, DWORD size)
         BOOL bSuccess = VirtualProtect((LPVOID)base, regionSize, PAGE_EXECUTE_READWRITE, &oldPerms);
         if (!bSuccess)
         {
-            LPVOID message;
-            DWORD error = GetLastError();
-            FormatMessage(
-                    FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
-                    NULL,
-                    error,
-                    MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
-                    (LPTSTR)&message,
-                    0, NULL);
-            MessageBox(NULL, (LPCTSTR)message, "XrdKeyboard", MB_OK);
-            LocalFree(message);
+            LastErrorMessageBox();
         }
         pageStart += regionSize;
     }
@@ -73,8 +100,8 @@ static void MakeRegionWritable(DWORD base, DWORD size)
 
 static void InitDetours(DWORD moduleBase)
 {
-    Detourer::realViewportWndProc = (ViewportWndProcFunc)(moduleBase = 0x0);
-    Detourer::realProcessDeferredMessages = (ProcessDeferredMessagesFunc)(moduleBase = 0x0);
+    Detourer::realViewportWndProc = (ViewportWndProcFunc)(moduleBase + 0x94bfb0);
+    Detourer::realProcessDeferredMessages = (ProcessDeferredMessagesFunc)(moduleBase + 0x94ed80);
     LONG (Detourer::* detourViewportWndProc)(UINT, WPARAM, LPARAM) = &Detourer::DetourViewportWndProc;
     void (Detourer::* detourProcessDeferredMessages)(void) = &Detourer::DetourProcessDeferredMessages;
 
@@ -123,11 +150,15 @@ static void InitControllerReservation(DWORD moduleBase)
 
 static void InitRawInput()
 {
-    RAWINPUTDEVICE& keyIn = GInputState.keyInput;
+    RAWINPUTDEVICE keyIn;
     keyIn.usUsagePage = HID_USAGE_PAGE_GENERIC;
     keyIn.usUsage = HID_USAGE_GENERIC_KEYBOARD;
     keyIn.dwFlags = 0;
     keyIn.hwndTarget = 0;
+    if (!RegisterRawInputDevices(&keyIn, 1, sizeof(RAWINPUTDEVICE)))
+    {
+        LastErrorMessageBox();
+    }
 }
 
 extern "C" __declspec(dllexport) unsigned int RunInitThread(void*)
