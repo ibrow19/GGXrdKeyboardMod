@@ -48,27 +48,53 @@ static void LastErrorMessageBox()
     LocalFree(message);
 }
 
+static void InitRawInput()
+{
+    RAWINPUTDEVICE keyIn;
+    keyIn.usUsagePage = HID_USAGE_PAGE_GENERIC;
+    keyIn.usUsage = HID_USAGE_GENERIC_KEYBOARD;
+    keyIn.dwFlags = 0;
+    keyIn.hwndTarget = 0;
+    if (!RegisterRawInputDevices(&keyIn, 1, sizeof(RAWINPUTDEVICE)))
+    {
+        LastErrorMessageBox();
+    }
+}
+
 LONG Detourer::DetourViewportWndProc(UINT message, WPARAM wParam, LPARAM lParam)
 {
-    if (message == WM_KEYDOWN)
+    if (message == WM_INPUT)
     {
-
+        // For reasons not made clear to me by the documentation, if we don't
+        // call GetRawInputData for RID_HEADER first, calling with RID_INPUT
+        // will fail
         RAWINPUT rawInput;
-        UINT inputSize = sizeof(rawInput);
-        UINT result = GetRawInputData((HRAWINPUT)lParam, RID_INPUT, &rawInput, &inputSize, sizeof(RAWINPUTHEADER));
+        HRAWINPUT inputHandle = (HRAWINPUT)lParam;
+        UINT inputSize = sizeof(RAWINPUTHEADER);
+        UINT result = GetRawInputData(inputHandle, RID_HEADER, &rawInput, &inputSize, sizeof(RAWINPUTHEADER));
         if (result == -1)
         {
+            MessageBox(NULL, "Failed to get raw input header", AppName, MB_OK);
             LastErrorMessageBox();
         }
-        else if (result > 0 && rawInput.header.dwType == RIM_TYPEKEYBOARD)
+        else
         {
-            RAWKEYBOARD& rawKey = rawInput.data.keyboard;
-            if (!(rawKey.Flags & RI_KEY_BREAK) && (rawKey.VKey == 0x048))
+            inputSize = sizeof(rawInput);
+            result = GetRawInputData(inputHandle, RID_INPUT, &rawInput, &inputSize, sizeof(RAWINPUTHEADER));
+            if (result == -1)
             {
-                MessageBox(NULL, "K pressed", AppName, MB_OK);
+                MessageBox(NULL, "Failed to get raw input body", AppName, MB_OK);
+                LastErrorMessageBox();
+            }
+            else if (result > 0)
+            {
+                RAWKEYBOARD& rawKey = rawInput.data.keyboard;
+                if (!(rawKey.Flags & RI_KEY_BREAK) && (rawKey.VKey == 0x04B))
+                {
+                    MessageBox(NULL, "K pressed", AppName, MB_OK);
+                }
             }
         }
-
     }
 
     return realViewportWndProc(this, message, wParam, lParam);
@@ -148,28 +174,15 @@ static void InitControllerReservation(DWORD moduleBase)
     paddingBytes[6] = 0x68;
 }
 
-static void InitRawInput()
-{
-    RAWINPUTDEVICE keyIn;
-    keyIn.usUsagePage = HID_USAGE_PAGE_GENERIC;
-    keyIn.usUsage = HID_USAGE_GENERIC_KEYBOARD;
-    keyIn.dwFlags = 0;
-    keyIn.hwndTarget = 0;
-    if (!RegisterRawInputDevices(&keyIn, 1, sizeof(RAWINPUTDEVICE)))
-    {
-        LastErrorMessageBox();
-    }
-}
-
 extern "C" __declspec(dllexport) unsigned int RunInitThread(void*)
 {
     // Prevent re-initialisation if injector run multiple times.
-    static bool bInitialised = false;
-    if (bInitialised)
+    static bool init = false;
+    if (init)
     {
         return 1;
     }
-    bInitialised = true;
+    init = true;
 
     // Find module base
     const char* exeName = "GuiltyGearXrd.exe";
