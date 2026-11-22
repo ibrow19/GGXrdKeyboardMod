@@ -7,17 +7,26 @@
 
 static constexpr char AppName[] = "XrdKeyboardMod";
 
-struct KeyBuffer
+struct RegisteredKeyboard
 {
+    HANDLE handle;
     static constexpr DWORD KeyCount = 256;
+
+    // Whether each key is currently pressed down. Keys indexed by windows virtual key code, 
+    // same as how UE3 stores states (See WinViewport.cpp)
     // UINT rather than bool for consistency with UE3
-    UINT states[KeyCount];
+    UINT keyStates[KeyCount];
+
+    static constexpr USHORT RegisterKey = 0x4B;
+    static constexpr USHORT UnregisterKey = 0x1B;
+    static constexpr UINT HeldFramesForUnregister = 180;
+    // Tracker for how many frames Enter has been held to trigger unregister
+    UINT unregisterFrames = 0;
 };
 struct InputState
 {
-    static constexpr DWORD BufferCount = 2;
-    KeyBuffer buffers[BufferCount];
-    DWORD activeBuffer = 0;
+    static constexpr UINT MaxKeyboards = 2;
+    RegisteredKeyboard keyboards[MaxKeyboards];
 };
 static InputState GInputState = {};
 
@@ -61,6 +70,48 @@ static void InitRawInput()
     }
 }
 
+static void ProcessRawInput(const RAWINPUT& rawIn)
+{
+    const RAWKEYBOARD& rawKey = rawIn.data.keyboard;
+
+    // Ignore extended keys
+    if ((rawKey.Flags & RI_KEY_E0) || (rawKey.Flags & RI_KEY_E1))
+    {
+        return;
+    }
+
+    UINT keyPress = !(rawKey.Flags & RI_KEY_BREAK);
+    // Attempt to find matching registered keyboard handle to process input 
+    bool processed = false;
+    for (DWORD i = 0; i < InputState::MaxKeyboards; ++i)
+    {
+        RegisteredKeyboard& keyboard = GInputState.keyboards[i];
+        if (keyboard.handle == rawIn.header.hDevice)
+        {
+            keyboard.keyStates[rawKey.VKey] = keyPress;
+            processed = true;
+            break;
+        }
+    }
+
+    // Attempt to register if enter was pressed on a non-registered keyboard.
+    if (!processed && keyPress && rawKey.VKey == RegisteredKeyboard::RegisterKey)
+    {
+        for (DWORD i = 0; i < InputState::MaxKeyboards; ++i)
+        {
+            RegisteredKeyboard& keyboard = GInputState.keyboards[i];
+            if (!keyboard.handle)
+            {
+                keyboard.handle = rawIn.header.hDevice;
+                keyboard.keyStates[rawKey.VKey] = keyPress;
+                MessageBox(NULL, "Keyboard registered", AppName, MB_OK);
+                break;
+            }
+        }
+
+    }
+}
+
 LONG Detourer::DetourViewportWndProc(UINT message, WPARAM wParam, LPARAM lParam)
 {
     if (message == WM_INPUT)
@@ -88,11 +139,7 @@ LONG Detourer::DetourViewportWndProc(UINT message, WPARAM wParam, LPARAM lParam)
             }
             else if (result > 0)
             {
-                RAWKEYBOARD& rawKey = rawInput.data.keyboard;
-                if (!(rawKey.Flags & RI_KEY_BREAK) && (rawKey.VKey == 0x04B))
-                {
-                    MessageBox(NULL, "K pressed", AppName, MB_OK);
-                }
+                ProcessRawInput(rawInput);
             }
         }
     }
@@ -102,6 +149,28 @@ LONG Detourer::DetourViewportWndProc(UINT message, WPARAM wParam, LPARAM lParam)
 
 void Detourer::DetourProcessDeferredMessages()
 {
+    // Handle unregistering keyboards after unregister key held long enough
+    for (DWORD i = 0; i < InputState::MaxKeyboards; ++i)
+    {
+        RegisteredKeyboard& keyboard = GInputState.keyboards[i];
+        if (keyboard.handle)
+        {
+            if (keyboard.keyStates[RegisteredKeyboard::UnregisterKey])
+            {
+                ++keyboard.unregisterFrames;
+                if (keyboard.unregisterFrames >= RegisteredKeyboard::HeldFramesForUnregister)
+                {
+                    memset(&keyboard, 0, sizeof(keyboard));
+                    MessageBox(NULL, "Keyboard unregistered", AppName, MB_OK);
+                }
+            }
+            else
+            {
+                keyboard.unregisterFrames = 0;
+            }
+        }
+    }
+
     realProcessDeferredMessages(this);
 }
 
