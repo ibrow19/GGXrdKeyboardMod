@@ -52,6 +52,11 @@ DWORD GetControllerReservationJumpLocation()
     return GModuleBase + 0xc1e801;
 }
 
+DWORD GetKeyboardMenuInputInstruction()
+{
+    return GModuleBase + 0xb96188;
+}
+
 DWORD GetInputActor()
 {
     DWORD ptr1 = *(DWORD*)(GModuleBase + 0x1c9cfa0);

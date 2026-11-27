@@ -12,6 +12,7 @@ ProcessDeferredMessagesFunc GetProcessDeferredMessages();
 UpdateInputsFunc GetUpdateInputs();
 DWORD GetControllerReservationPaddingLocation();
 DWORD GetControllerReservationJumpLocation();
+DWORD GetKeyboardMenuInputInstruction();
 DWORD GetInputActor();
 DWORD& GetP1MenuMask(DWORD inputActor);
 DWORD& GetP2MenuMask(DWORD inputActor);

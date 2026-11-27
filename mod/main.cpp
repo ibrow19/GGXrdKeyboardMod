@@ -248,6 +248,18 @@ static void InitControllerReservation()
     paddingBytes[6] = 0x68;
 }
 
+static void InitKeyboardInputDisabling()
+{
+    // This instruction sets the menu input mask for p1 based on keyboard
+    // input. Since we are using our own bindings we replace it with NOPs.
+    DWORD instruction = GetKeyboardMenuInputInstruction();
+    MakeRegionWritable(instruction, 3);
+    BYTE* bytes = (BYTE*)(instruction);
+    bytes[0] = 0x90;
+    bytes[1] = 0x90;
+    bytes[2] = 0x90;
+}
+
 extern "C" __declspec(dllexport) unsigned int RunInitThread(void*)
 {
     // Prevent re-initialisation if injector run multiple times.
@@ -259,6 +271,7 @@ extern "C" __declspec(dllexport) unsigned int RunInitThread(void*)
     init = true;
     InitXrdModuleBase();
     InitDetours();
+    InitKeyboardInputDisabling();
     InitControllerReservation();
     InitRawInput();
     return 1;
