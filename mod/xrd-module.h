@@ -4,7 +4,7 @@
 
 typedef LONG(__thiscall* ViewportWndProcFunc)(LPVOID thisParam, UINT message, WPARAM wParam, LPARAM lParam);
 typedef void(__thiscall* ProcessDeferredMessagesFunc)(LPVOID thisParam);
-typedef DWORD(__fastcall* UpdateInputsFunc)(DWORD param);
+typedef DWORD(__thiscall* UpdateInputsFunc)(LPVOID thisParam);
 
 void InitXrdModuleBase();
 ViewportWndProcFunc GetViewportWndProc();

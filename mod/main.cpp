@@ -34,12 +34,14 @@ struct Detourer
 {
     LONG DetourViewportWndProc(UINT message, WPARAM wParam, LPARAM lParam);
     void DetourProcessDeferredMessages();
+    DWORD DetourUpdateInputs();
     static ViewportWndProcFunc realViewportWndProc;
     static ProcessDeferredMessagesFunc realProcessDeferredMessages;
+    static UpdateInputsFunc realUpdateInputs; 
 };
 ViewportWndProcFunc Detourer::realViewportWndProc = nullptr;
 ProcessDeferredMessagesFunc Detourer::realProcessDeferredMessages = nullptr;
-static UpdateInputsFunc GRealUpdateInputs = nullptr;
+UpdateInputsFunc Detourer::realUpdateInputs = nullptr;
 
 static void LastErrorMessageBox()
 {
@@ -173,9 +175,9 @@ void Detourer::DetourProcessDeferredMessages()
     realProcessDeferredMessages(this);
 }
 
-static DWORD DetourUpdateInputs(DWORD param)
+DWORD Detourer::DetourUpdateInputs()
 {
-    return GRealUpdateInputs(param);
+    return realUpdateInputs(this);
 };
 
 static void MakeRegionWritable(DWORD base, DWORD size)
@@ -199,14 +201,15 @@ static void MakeRegionWritable(DWORD base, DWORD size)
 
 static void InitDetours()
 {
-    GRealUpdateInputs = GetUpdateInputs();
+    Detourer::realUpdateInputs = GetUpdateInputs();
     Detourer::realViewportWndProc = GetViewportWndProc();
     Detourer::realProcessDeferredMessages = GetProcessDeferredMessages();
     LONG (Detourer::* detourViewportWndProc)(UINT, WPARAM, LPARAM) = &Detourer::DetourViewportWndProc;
     void (Detourer::* detourProcessDeferredMessages)(void) = &Detourer::DetourProcessDeferredMessages;
+    DWORD (Detourer::* detourUpdateInputs)(void) = &Detourer::DetourUpdateInputs;
 
     DetourTransactionBegin();
-    DetourAttach(&(PVOID&)GRealUpdateInputs, DetourUpdateInputs);
+    DetourAttach(&(PVOID&)Detourer::realUpdateInputs, *(PBYTE*)&detourUpdateInputs);
     DetourAttach(&(PVOID&)Detourer::realViewportWndProc, *(PBYTE*)&detourViewportWndProc);
     DetourAttach(&(PVOID&)Detourer::realProcessDeferredMessages, *(PBYTE*)&detourProcessDeferredMessages);
     DetourTransactionCommit();
