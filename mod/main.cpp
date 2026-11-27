@@ -177,6 +177,30 @@ void Detourer::DetourProcessDeferredMessages()
 
 DWORD Detourer::DetourUpdateInputs()
 {
+    // Clear masks since native code no longer does it with our changes.
+    DWORD& p1MenuMask = GetP1MenuMask((DWORD)this);
+    DWORD& p2MenuMask = GetP2MenuMask((DWORD)this);
+    p1MenuMask = 0;
+    p2MenuMask = 0;
+
+    // TODO: only set highest prio input same as native code
+    RegisteredKeyboard& p1Keyboard = GInputState.keyboards[0];
+    if (p1Keyboard.handle)
+    {
+        char* binds = GetKeyboardMenuBinds();
+        constexpr DWORD menuBindCount = 14;
+        for (DWORD i = 0; i < menuBindCount; ++i)
+        {
+            UINT key = (UINT)binds[i];
+            if ((key < RegisteredKeyboard::KeyCount) && p1Keyboard.keyStates[key])
+            {
+                InputMaskPair* maskPairs = GetMenuInputMaskPairs();
+                p1MenuMask |= maskPairs[i].mask;
+                break;
+            }
+        }
+
+    }
     return realUpdateInputs(this);
 };
 
@@ -251,16 +275,28 @@ static void InitControllerReservation()
     paddingBytes[6] = 0x68;
 }
 
-static void InitKeyboardInputDisabling()
+static void ReplaceWithNop(DWORD instruction, DWORD count)
+{
+    MakeRegionWritable(instruction, count);
+    BYTE* bytes = (BYTE*)(instruction);
+    for (DWORD i = 0; i < count; ++i)
+    {
+        bytes[i] = 0x90;
+    }
+}
+
+static void InitInputManagementInstructions()
 {
     // This instruction sets the menu input mask for p1 based on keyboard
     // input. Since we are using our own bindings we replace it with NOPs.
-    DWORD instruction = GetKeyboardMenuInputInstruction();
-    MakeRegionWritable(instruction, 3);
-    BYTE* bytes = (BYTE*)(instruction);
-    bytes[0] = 0x90;
-    bytes[1] = 0x90;
-    bytes[2] = 0x90;
+    ReplaceWithNop(GetKeyboardMenuInputInstruction(), 3);
+
+    // Instructions clearing input masks at start of input actor tick.
+    // We want to do our own handling of these masks at the start of the
+    // function. So we remove the native clearing and clear them ourself
+    // before doing the modifications we want.
+    ReplaceWithNop(GetP1MenuMaskClearInstruction(), 3);
+    ReplaceWithNop(GetP2MenuMaskClearInstruction(), 6);
 }
 
 extern "C" __declspec(dllexport) unsigned int RunInitThread(void*)
@@ -274,7 +310,7 @@ extern "C" __declspec(dllexport) unsigned int RunInitThread(void*)
     init = true;
     InitXrdModuleBase();
     InitDetours();
-    InitKeyboardInputDisabling();
+    InitInputManagementInstructions();
     InitControllerReservation();
     InitRawInput();
     return 1;

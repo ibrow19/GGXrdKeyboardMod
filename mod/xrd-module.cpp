@@ -57,6 +57,26 @@ DWORD GetKeyboardMenuInputInstruction()
     return GModuleBase + 0xb96188;
 }
 
+DWORD GetP1MenuMaskClearInstruction()
+{
+    return GModuleBase + 0xb96018;
+}
+
+DWORD GetP2MenuMaskClearInstruction()
+{
+    return GModuleBase + 0xb9602a;
+}
+
+char* GetKeyboardMenuBinds()
+{
+    return (char*)(GModuleBase + 0x1adb6d0);
+}
+
+InputMaskPair* GetMenuInputMaskPairs()
+{
+    return (InputMaskPair*)(GModuleBase + 0x15dd1d8);
+}
+
 DWORD GetInputActor()
 {
     DWORD ptr1 = *(DWORD*)(GModuleBase + 0x1c9cfa0);
