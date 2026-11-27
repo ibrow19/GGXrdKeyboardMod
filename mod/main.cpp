@@ -1,9 +1,9 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#include <Psapi.h>
 #include <winuser.h>
 #include <hidusage.h>
 #include <detours.h>
+#include <xrd-module.h>
 
 static constexpr char AppName[] = "XrdKeyboardMod";
 
@@ -30,8 +30,6 @@ struct InputState
 };
 static InputState GInputState = {};
 
-typedef LONG(__thiscall* ViewportWndProcFunc)(LPVOID thisParam, UINT message, WPARAM wParam, LPARAM lParam);
-typedef void(__thiscall* ProcessDeferredMessagesFunc)(LPVOID thisParam);
 struct Detourer
 {
     LONG DetourViewportWndProc(UINT message, WPARAM wParam, LPARAM lParam);
@@ -41,6 +39,7 @@ struct Detourer
 };
 ViewportWndProcFunc Detourer::realViewportWndProc = nullptr;
 ProcessDeferredMessagesFunc Detourer::realProcessDeferredMessages = nullptr;
+static UpdateInputsFunc GRealUpdateInputs = nullptr;
 
 static void LastErrorMessageBox()
 {
@@ -174,6 +173,11 @@ void Detourer::DetourProcessDeferredMessages()
     realProcessDeferredMessages(this);
 }
 
+static DWORD DetourUpdateInputs(DWORD param)
+{
+    return GRealUpdateInputs(param);
+};
+
 static void MakeRegionWritable(DWORD base, DWORD size)
 {
     constexpr DWORD regionSize = 0x10000;
@@ -193,20 +197,22 @@ static void MakeRegionWritable(DWORD base, DWORD size)
     }
 }
 
-static void InitDetours(DWORD moduleBase)
+static void InitDetours()
 {
-    Detourer::realViewportWndProc = (ViewportWndProcFunc)(moduleBase + 0x94bfb0);
-    Detourer::realProcessDeferredMessages = (ProcessDeferredMessagesFunc)(moduleBase + 0x94ed80);
+    GRealUpdateInputs = GetUpdateInputs();
+    Detourer::realViewportWndProc = GetViewportWndProc();
+    Detourer::realProcessDeferredMessages = GetProcessDeferredMessages();
     LONG (Detourer::* detourViewportWndProc)(UINT, WPARAM, LPARAM) = &Detourer::DetourViewportWndProc;
     void (Detourer::* detourProcessDeferredMessages)(void) = &Detourer::DetourProcessDeferredMessages;
 
     DetourTransactionBegin();
+    DetourAttach(&(PVOID&)GRealUpdateInputs, DetourUpdateInputs);
     DetourAttach(&(PVOID&)Detourer::realViewportWndProc, *(PBYTE*)&detourViewportWndProc);
     DetourAttach(&(PVOID&)Detourer::realProcessDeferredMessages, *(PBYTE*)&detourProcessDeferredMessages);
     DetourTransactionCommit();
 }
 
-static void InitControllerReservation(DWORD moduleBase)
+static void InitControllerReservation()
 {
     // code at jump point is something like:
     // for (int i = 0; i < NumJoysticks; ++i)
@@ -218,9 +224,8 @@ static void InitControllerReservation(DWORD moduleBase)
     // this is done by replacing a register clear with a jump to some padding
     // instructions between functions that we've replaced with instructions
     // setting the register to 1.
-
-    DWORD functionPadding = moduleBase + 0xc1e794;
-    DWORD jumpPoint = moduleBase + 0xc1e801;
+    DWORD functionPadding = GetControllerReservationPaddingLocation();
+    DWORD jumpPoint = GetControllerReservationJumpLocation();
 
     MakeRegionWritable(functionPadding, 7);
     MakeRegionWritable(jumpPoint, 2);
@@ -252,31 +257,10 @@ extern "C" __declspec(dllexport) unsigned int RunInitThread(void*)
         return 1;
     }
     init = true;
-
-    // Find module base
-    const char* exeName = "GuiltyGearXrd.exe";
-    HMODULE module = GetModuleHandleA(exeName);
-    if (!module)
-    {
-        return 1;
-    }
-
-    HANDLE process = GetCurrentProcess();
-    if (!process)
-    {
-        return 1;
-    }
-
-    MODULEINFO info;
-    if (!GetModuleInformation(process, module, &info, sizeof(MODULEINFO)))
-    {
-        return 1;
-    }
-    DWORD moduleBase = (DWORD)(info.lpBaseOfDll);
-    InitDetours(moduleBase);
-    InitControllerReservation(moduleBase);
+    InitXrdModuleBase();
+    InitDetours();
+    InitControllerReservation();
     InitRawInput();
-
     return 1;
 }
 

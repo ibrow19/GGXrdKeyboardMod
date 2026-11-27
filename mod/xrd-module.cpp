@@ -1,0 +1,72 @@
+#include <xrd-module.h>
+#include <Psapi.h>
+#include <cassert>
+
+static DWORD GModuleBase = 0;
+
+void InitXrdModuleBase()
+{
+    const char* exeName = "GuiltyGearXrd.exe";
+    HMODULE module = GetModuleHandleA(exeName);
+    if (!module)
+    {
+        return;
+    }
+
+    HANDLE process = GetCurrentProcess();
+    if (!process)
+    {
+        return;
+    }
+
+    MODULEINFO info;
+    if (!GetModuleInformation(process, module, &info, sizeof(MODULEINFO)))
+    {
+        return;
+    }
+    GModuleBase = (DWORD)(info.lpBaseOfDll);
+}
+
+ViewportWndProcFunc GetViewportWndProc()
+{
+    return (ViewportWndProcFunc)(GModuleBase + 0x94bfb0);
+}
+
+ProcessDeferredMessagesFunc GetProcessDeferredMessages()
+{
+    return (ProcessDeferredMessagesFunc)(GModuleBase + 0x94ed80);
+}
+
+UpdateInputsFunc GetUpdateInputs()
+{
+    return (UpdateInputsFunc)(GModuleBase + 0xb96010);
+}
+
+DWORD GetControllerReservationPaddingLocation()
+{
+    return GModuleBase + 0xc1e794;
+}
+
+DWORD GetControllerReservationJumpLocation()
+{
+    return GModuleBase + 0xc1e801;
+}
+
+DWORD GetInputActor()
+{
+    DWORD ptr1 = *(DWORD*)(GModuleBase + 0x1c9cfa0);
+    assert(ptr1);
+    DWORD ptr2 = *(DWORD*)(ptr1 + 0x28);
+    assert(ptr2);
+    return ptr2;
+}
+
+DWORD& GetP1MenuMask(DWORD inputActor)
+{
+    return *(DWORD*)(inputActor + 0x50);
+}
+
+DWORD& GetP2MenuMask(DWORD inputActor)
+{
+    return *(DWORD*)(inputActor + 0x88);
+}
