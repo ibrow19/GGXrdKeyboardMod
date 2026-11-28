@@ -182,25 +182,31 @@ DWORD Detourer::DetourUpdateInputs()
     DWORD& p2MenuMask = GetP2MenuMask((DWORD)this);
     p1MenuMask = 0;
     p2MenuMask = 0;
+    const RegisteredKeyboard& p1Keyboard = GInputState.keyboards[0];
+    const RegisteredKeyboard& p2Keyboard = GInputState.keyboards[1];
 
-    // TODO: only set highest prio input same as native code
-    RegisteredKeyboard& p1Keyboard = GInputState.keyboards[0];
-    if (p1Keyboard.handle)
+    // TODO: only set highest prio input same as native code?
+    auto handleKeyboard = [](const RegisteredKeyboard& keyboard, DWORD& mask)
     {
-        char* binds = GetKeyboardMenuBinds();
-        constexpr DWORD menuBindCount = 14;
-        for (DWORD i = 0; i < menuBindCount; ++i)
+        if (keyboard.handle)
         {
-            UINT key = (UINT)binds[i];
-            if ((key < RegisteredKeyboard::KeyCount) && p1Keyboard.keyStates[key])
+            char* binds = GetKeyboardMenuBinds();
+            constexpr DWORD menuBindCount = 14;
+            for (DWORD i = 0; i < menuBindCount; ++i)
             {
-                InputMaskPair* maskPairs = GetMenuInputMaskPairs();
-                p1MenuMask |= maskPairs[i].mask;
-                break;
+                UINT key = (UINT)binds[i];
+                if ((key < RegisteredKeyboard::KeyCount) && keyboard.keyStates[key])
+                {
+                    InputMaskPair* maskPairs = GetMenuInputMaskPairs();
+                    mask |= maskPairs[i].mask;
+                }
             }
         }
+    };
 
-    }
+    handleKeyboard(p1Keyboard, p1MenuMask);
+    handleKeyboard(p2Keyboard, p2MenuMask);
+
     return realUpdateInputs(this);
 };
 
@@ -246,8 +252,8 @@ static void InitControllerReservation()
     // {
     //      AddNewJoystickIfAvailable(i);
     // }
-    // We change the start to "int i = 1" so that the first controller slot is
-    // never used so nothing ever overlaps with keyboard inputs.
+    // We change the start to "int i = 2" so that the first two controller 
+    // slots are never used so nothing ever overlaps with keyboard inputs.
     // this is done by replacing a register clear with a jump to some padding
     // instructions between functions that we've replaced with instructions
     // setting the register to 1.
@@ -267,12 +273,20 @@ static void InitControllerReservation()
     // mov ebx 1
     // then jump to just after the instruction that jumped here
     paddingBytes[0] = 0xbb;
-    paddingBytes[1] = 0x01;
+    paddingBytes[1] = 0x02;
     paddingBytes[2] = 0x00;
     paddingBytes[3] = 0x00;
     paddingBytes[4] = 0x00;
     paddingBytes[5] = 0xeb;
     paddingBytes[6] = 0x68;
+
+    // We also need to signal that the second controller (now used by the
+    // second keyboard) is a valid controller for controller selection.
+    // We do that by setting this flag in the relevant Joystick
+    // TODO: probably need to continuously set this flag to account for that
+    // fact that mod could be injected while second controller connected then
+    // later diconnected clearing this flag again.
+    GetJoystick2ValidFlag() = 1;
 }
 
 static void ReplaceWithNop(DWORD instruction, DWORD count)

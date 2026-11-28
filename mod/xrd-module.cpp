@@ -67,6 +67,15 @@ DWORD GetP2MenuMaskClearInstruction()
     return GModuleBase + 0xb9602a;
 }
 
+DWORD& GetJoystick2ValidFlag()
+{
+    DWORD joysticks = *(DWORD*)(GModuleBase + 0x17359b4);
+    assert(joysticks);
+
+    // Valid flag in second joystick
+    return *(DWORD*)(joysticks + 0x1fc + 0x1f0);
+}
+
 char* GetKeyboardMenuBinds()
 {
     return (char*)(GModuleBase + 0x1adb6d0);

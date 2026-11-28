@@ -21,6 +21,7 @@ DWORD GetControllerReservationJumpLocation();
 DWORD GetKeyboardMenuInputInstruction();
 DWORD GetP1MenuMaskClearInstruction();
 DWORD GetP2MenuMaskClearInstruction();
+DWORD& GetJoystick2ValidFlag();
 char* GetKeyboardMenuBinds();
 InputMaskPair* GetMenuInputMaskPairs();
 DWORD GetInputActor();
