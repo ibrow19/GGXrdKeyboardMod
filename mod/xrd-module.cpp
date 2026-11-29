@@ -42,6 +42,16 @@ UpdateInputsFunc GetUpdateInputs()
     return (UpdateInputsFunc)(GModuleBase + 0xb96010);
 }
 
+UpdateBattleBindsMenuFunc GetUpdateBattleBindsMenu()
+{
+    return (UpdateBattleBindsMenuFunc)(GModuleBase + 0xbe24d0);
+}
+
+SetBattleBindFunc GetSetBattleBind()
+{
+    return (SetBattleBindFunc)(GModuleBase + 0xbe0820);
+}
+
 DWORD GetControllerReservationPaddingLocation()
 {
     return GModuleBase + 0xc1e794;
@@ -67,6 +77,11 @@ DWORD GetP2MenuMaskClearInstruction()
     return GModuleBase + 0xb9602a;
 }
 
+DWORD GetDisplayBattleKeyBindsInstruction()
+{
+    return GModuleBase + 0xbe2d23;
+}
+
 DWORD& GetJoystick2ValidFlag()
 {
     DWORD joysticks = *(DWORD*)(GModuleBase + 0x17359b4);
@@ -76,9 +91,14 @@ DWORD& GetJoystick2ValidFlag()
     return *(DWORD*)(joysticks + 0x1fc + 0x1f0);
 }
 
-char* GetKeyboardMenuBinds()
+char* GetMenuKeyBinds()
 {
     return (char*)(GModuleBase + 0x1adb6d0);
+}
+
+DWORD* GetBattleKeyBinds()
+{
+    return (DWORD*)(GModuleBase + 0x1adb6d0);
 }
 
 InputMaskPair* GetMenuInputMaskPairs()

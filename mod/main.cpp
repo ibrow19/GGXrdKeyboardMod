@@ -25,8 +25,11 @@ struct RegisteredKeyboard
 };
 struct InputState
 {
-    static constexpr UINT MaxKeyboards = 2;
+    static constexpr DWORD MaxKeyboards = 2;
     RegisteredKeyboard keyboards[MaxKeyboards];
+
+    static constexpr DWORD BattleBindCount = 19;
+    DWORD p2BattleKeyBinds[BattleBindCount];
 };
 static InputState GInputState = {};
 
@@ -35,13 +38,19 @@ struct Detourer
     LONG DetourViewportWndProc(UINT message, WPARAM wParam, LPARAM lParam);
     void DetourProcessDeferredMessages();
     DWORD DetourUpdateInputs();
+    void DetourUpdateBattleBindsMenu(DWORD menuType);
+    DWORD DetourSetBattleBind();
     static ViewportWndProcFunc realViewportWndProc;
     static ProcessDeferredMessagesFunc realProcessDeferredMessages;
     static UpdateInputsFunc realUpdateInputs; 
+    static UpdateBattleBindsMenuFunc realUpdateBattleBindsMenu; 
+    static SetBattleBindFunc realSetBattleBind; 
 };
 ViewportWndProcFunc Detourer::realViewportWndProc = nullptr;
 ProcessDeferredMessagesFunc Detourer::realProcessDeferredMessages = nullptr;
 UpdateInputsFunc Detourer::realUpdateInputs = nullptr;
+UpdateBattleBindsMenuFunc Detourer::realUpdateBattleBindsMenu = nullptr;
+SetBattleBindFunc Detourer::realSetBattleBind = nullptr;
 
 static void LastErrorMessageBox()
 {
@@ -190,7 +199,7 @@ DWORD Detourer::DetourUpdateInputs()
     {
         if (keyboard.handle)
         {
-            char* binds = GetKeyboardMenuBinds();
+            char* binds = GetMenuKeyBinds();
             constexpr DWORD menuBindCount = 14;
             for (DWORD i = 0; i < menuBindCount; ++i)
             {
@@ -206,9 +215,18 @@ DWORD Detourer::DetourUpdateInputs()
 
     handleKeyboard(p1Keyboard, p1MenuMask);
     handleKeyboard(p2Keyboard, p2MenuMask);
-
     return realUpdateInputs(this);
-};
+}
+
+void Detourer::DetourUpdateBattleBindsMenu(DWORD menuType)
+{
+    realUpdateBattleBindsMenu(this, menuType);
+}
+
+DWORD Detourer::DetourSetBattleBind()
+{
+    return realSetBattleBind(this);
+}
 
 static void MakeRegionWritable(DWORD base, DWORD size)
 {
@@ -234,14 +252,20 @@ static void InitDetours()
     Detourer::realUpdateInputs = GetUpdateInputs();
     Detourer::realViewportWndProc = GetViewportWndProc();
     Detourer::realProcessDeferredMessages = GetProcessDeferredMessages();
+    Detourer::realUpdateBattleBindsMenu = GetUpdateBattleBindsMenu();
+    Detourer::realSetBattleBind = GetSetBattleBind();
     LONG (Detourer::* detourViewportWndProc)(UINT, WPARAM, LPARAM) = &Detourer::DetourViewportWndProc;
     void (Detourer::* detourProcessDeferredMessages)(void) = &Detourer::DetourProcessDeferredMessages;
     DWORD (Detourer::* detourUpdateInputs)(void) = &Detourer::DetourUpdateInputs;
+    void (Detourer::* detourUpdateBattleBindsMenu)(DWORD) = &Detourer::DetourUpdateBattleBindsMenu;
+    DWORD (Detourer::* detourSetBattleBind)(void) = &Detourer::DetourSetBattleBind;
 
     DetourTransactionBegin();
     DetourAttach(&(PVOID&)Detourer::realUpdateInputs, *(PBYTE*)&detourUpdateInputs);
     DetourAttach(&(PVOID&)Detourer::realViewportWndProc, *(PBYTE*)&detourViewportWndProc);
     DetourAttach(&(PVOID&)Detourer::realProcessDeferredMessages, *(PBYTE*)&detourProcessDeferredMessages);
+    DetourAttach(&(PVOID&)Detourer::realUpdateBattleBindsMenu, *(PBYTE*)&detourUpdateBattleBindsMenu);
+    DetourAttach(&(PVOID&)Detourer::realSetBattleBind, *(PBYTE*)&detourSetBattleBind);
     DetourTransactionCommit();
 }
 
@@ -313,6 +337,18 @@ static void InitInputManagementInstructions()
     ReplaceWithNop(GetP2MenuMaskClearInstruction(), 6);
 }
 
+static void InitKeyBindsDisplay()
+{
+    // Skip jump from condition that makes only p1 display battle key binds in
+    // bind selection menu.
+    ReplaceWithNop(GetDisplayBattleKeyBindsInstruction(), 6);
+}
+
+static void InitKeyBinds()
+{
+    memcpy(GInputState.p2BattleKeyBinds, GetBattleKeyBinds(), sizeof(GInputState.p2BattleKeyBinds));
+}
+
 extern "C" __declspec(dllexport) unsigned int RunInitThread(void*)
 {
     // Prevent re-initialisation if injector run multiple times.
@@ -326,6 +362,8 @@ extern "C" __declspec(dllexport) unsigned int RunInitThread(void*)
     InitDetours();
     InitInputManagementInstructions();
     InitControllerReservation();
+    InitKeyBindsDisplay();
+    InitKeyBinds();
     InitRawInput();
     return 1;
 }
