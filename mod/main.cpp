@@ -241,36 +241,47 @@ void Detourer::DetourUpdateBattleBindsMenu(DWORD menuType)
     if ((DWORD)this == GetP2ControllerBindsMenu())
     {
         DWORD* battleBinds = GetBattleKeyBinds();
-        DWORD* tempBinds[InputState::BattleBindCount];
-        memcpy(tempBinds, battleBinds, sizeof(tempBinds));
-        memcpy(battleBinds, GInputState.p2BattleKeyBinds, sizeof(tempBinds));
+        DWORD tempBinds[InputState::BattleBindCount];
+        constexpr DWORD bindsSize = sizeof(tempBinds);
+        memcpy(tempBinds, battleBinds, bindsSize);
+        memcpy(battleBinds, GInputState.p2BattleKeyBinds, bindsSize);
         realUpdateBattleBindsMenu(this, menuType);
-        memcpy(GInputState.p2BattleKeyBinds, battleBinds, sizeof(tempBinds));
-        memcpy(battleBinds, tempBinds, sizeof(tempBinds));
+        memcpy(GInputState.p2BattleKeyBinds, battleBinds, bindsSize);
+        memcpy(battleBinds, tempBinds, bindsSize);
     }
     else
     {
-      realUpdateBattleBindsMenu(this, menuType);
+        realUpdateBattleBindsMenu(this, menuType);
     }
 }
 
 DWORD Detourer::DetourSetBattleBind()
 {
+    DWORD returnVal;
     DWORD p2Menu = GetP2ControllerBindsMenu();
+    // When handling p2 menu, use p2 inputs and swap in and out p2 binds.
     if (p2Menu == (DWORD)this)
     {
         activeKeyboard = 1;
+        DWORD* battleBinds = GetBattleKeyBinds();
+        DWORD tempBinds[InputState::BattleBindCount];
+        constexpr DWORD bindsSize = sizeof(tempBinds);
+        memcpy(tempBinds, battleBinds, bindsSize);
+        memcpy(battleBinds, GInputState.p2BattleKeyBinds, bindsSize);
+        returnVal = realSetBattleBind(this);
+        memcpy(GInputState.p2BattleKeyBinds, battleBinds, bindsSize);
+        memcpy(battleBinds, tempBinds, bindsSize);
     }
     else
     {
         activeKeyboard = 0;
+        returnVal = realSetBattleBind(this);
     }
 
-    DWORD val = realSetBattleBind(this);
     // reset active keyboard so other functions we don't explicitly manage always get
     // input from keyboard 1
     activeKeyboard = 0;
-    return val;
+    return returnVal;
 }
 
 DWORD Detourer::DetourGetKeyState(DWORD key)
@@ -403,6 +414,9 @@ static void InitKeyBindsDisplay()
     // Skip jump from condition that makes only p1 display battle key binds in
     // bind selection menu.
     ReplaceWithNop(GetDisplayBattleKeyBindsInstruction(), 6);
+
+    // Skip error when trying to bind keys for p2.
+    ReplaceWithNop(GetKeyBindOtherSideErrorInstruction(), 2);
 }
 
 static void InitKeyBinds()

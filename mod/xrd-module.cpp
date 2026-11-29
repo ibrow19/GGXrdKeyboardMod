@@ -87,6 +87,11 @@ DWORD GetDisplayBattleKeyBindsInstruction()
     return GModuleBase + 0xbe2d23;
 }
 
+DWORD GetKeyBindOtherSideErrorInstruction()
+{
+    return GModuleBase + 0xbe09a5;
+}
+
 DWORD GetP2ControllerBindsMenu()
 {
     return GModuleBase + 0x1bfb8e0;
@@ -108,7 +113,7 @@ char* GetMenuKeyBinds()
 
 DWORD* GetBattleKeyBinds()
 {
-    return (DWORD*)(GModuleBase + 0x1adb6d0);
+    return (DWORD*)(GModuleBase + 0x1afdbc4);
 }
 
 InputMaskPair* GetMenuInputMaskPairs()

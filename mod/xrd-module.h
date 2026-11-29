@@ -29,6 +29,7 @@ DWORD GetKeyboardMenuInputInstruction();
 DWORD GetP1MenuMaskClearInstruction();
 DWORD GetP2MenuMaskClearInstruction();
 DWORD GetDisplayBattleKeyBindsInstruction();
+DWORD GetKeyBindOtherSideErrorInstruction();
 DWORD GetP2ControllerBindsMenu();
 DWORD& GetJoystick2ValidFlag();
 // For some reason menu key binds are a char array but battle key binds are not
