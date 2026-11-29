@@ -7,6 +7,8 @@ typedef void(__thiscall* ProcessDeferredMessagesFunc)(LPVOID thisParam);
 typedef DWORD(__thiscall* UpdateInputsFunc)(LPVOID thisParam);
 typedef void(__thiscall* UpdateBattleBindsMenuFunc)(LPVOID thisParam, DWORD menuType);
 typedef DWORD(__thiscall* SetBattleBindFunc)(LPVOID thisParam);
+typedef DWORD(__thiscall* SetBattleBindFunc)(LPVOID thisParam);
+typedef DWORD(__thiscall* GetKeyStateFunc)(LPVOID thisParam, DWORD key);
 
 struct InputMaskPair
 {
@@ -20,12 +22,14 @@ ProcessDeferredMessagesFunc GetProcessDeferredMessages();
 UpdateInputsFunc GetUpdateInputs();
 UpdateBattleBindsMenuFunc GetUpdateBattleBindsMenu();
 SetBattleBindFunc GetSetBattleBind();
+GetKeyStateFunc GetGetKeyStateFunc();
 DWORD GetControllerReservationPaddingLocation();
 DWORD GetControllerReservationJumpLocation();
 DWORD GetKeyboardMenuInputInstruction();
 DWORD GetP1MenuMaskClearInstruction();
 DWORD GetP2MenuMaskClearInstruction();
 DWORD GetDisplayBattleKeyBindsInstruction();
+DWORD GetP2ControllerBindsMenu();
 DWORD& GetJoystick2ValidFlag();
 // For some reason menu key binds are a char array but battle key binds are not
 char* GetMenuKeyBinds();

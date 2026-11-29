@@ -52,6 +52,11 @@ SetBattleBindFunc GetSetBattleBind()
     return (SetBattleBindFunc)(GModuleBase + 0xbe0820);
 }
 
+GetKeyStateFunc GetGetKeyStateFunc()
+{
+    return (GetKeyStateFunc)(GModuleBase + 0xb94f70);
+}
+
 DWORD GetControllerReservationPaddingLocation()
 {
     return GModuleBase + 0xc1e794;
@@ -80,6 +85,11 @@ DWORD GetP2MenuMaskClearInstruction()
 DWORD GetDisplayBattleKeyBindsInstruction()
 {
     return GModuleBase + 0xbe2d23;
+}
+
+DWORD GetP2ControllerBindsMenu()
+{
+    return GModuleBase + 0x1bfb8e0;
 }
 
 DWORD& GetJoystick2ValidFlag()

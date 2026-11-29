@@ -17,6 +17,11 @@ struct RegisteredKeyboard
     // UINT rather than bool for consistency with UE3
     UINT keyStates[KeyCount];
 
+    // Whether key was pressed this frame. Required for some menu input handling.
+    // double buffered so it can be cleared in ProcessDeferrededMessages.
+    UINT keyPresses[2][KeyCount];
+    DWORD activePressBuffer = 0;
+
     static constexpr USHORT RegisterKey = 0x4B;
     static constexpr USHORT UnregisterKey = 0x1B;
     static constexpr UINT HeldFramesForUnregister = 180;
@@ -40,17 +45,24 @@ struct Detourer
     DWORD DetourUpdateInputs();
     void DetourUpdateBattleBindsMenu(DWORD menuType);
     DWORD DetourSetBattleBind();
+    DWORD DetourGetKeyState(DWORD key);
     static ViewportWndProcFunc realViewportWndProc;
     static ProcessDeferredMessagesFunc realProcessDeferredMessages;
     static UpdateInputsFunc realUpdateInputs; 
     static UpdateBattleBindsMenuFunc realUpdateBattleBindsMenu; 
     static SetBattleBindFunc realSetBattleBind; 
+    static GetKeyStateFunc realGetKeyState; 
+
+    // When detouring getting key states, which player to get key states from.
+    static DWORD activeKeyboard;
 };
 ViewportWndProcFunc Detourer::realViewportWndProc = nullptr;
 ProcessDeferredMessagesFunc Detourer::realProcessDeferredMessages = nullptr;
 UpdateInputsFunc Detourer::realUpdateInputs = nullptr;
 UpdateBattleBindsMenuFunc Detourer::realUpdateBattleBindsMenu = nullptr;
 SetBattleBindFunc Detourer::realSetBattleBind = nullptr;
+GetKeyStateFunc Detourer::realGetKeyState = nullptr;
+DWORD Detourer::activeKeyboard = 0;
 
 static void LastErrorMessageBox()
 {
@@ -100,6 +112,8 @@ static void ProcessRawInput(const RAWINPUT& rawIn)
         {
             keyboard.keyStates[rawKey.VKey] = keyPress;
             processed = true;
+            // Put into non-active buffer, will be set to active buffer in ProcessDefferedMessages
+            keyboard.keyPresses[(keyboard.activePressBuffer + 1) % 2][rawKey.VKey] = keyPress;
             break;
         }
     }
@@ -113,7 +127,6 @@ static void ProcessRawInput(const RAWINPUT& rawIn)
             if (!keyboard.handle)
             {
                 keyboard.handle = rawIn.header.hDevice;
-                keyboard.keyStates[rawKey.VKey] = keyPress;
                 MessageBox(NULL, "Keyboard registered", AppName, MB_OK);
                 break;
             }
@@ -178,6 +191,10 @@ void Detourer::DetourProcessDeferredMessages()
             {
                 keyboard.unregisterFrames = 0;
             }
+
+            // Swap press buffers and clear old presses.
+            memset(keyboard.keyPresses[keyboard.activePressBuffer], 0, sizeof(keyboard.keyPresses[0]));
+            keyboard.activePressBuffer = (keyboard.activePressBuffer + 1) % 2;
         }
     }
 
@@ -220,12 +237,53 @@ DWORD Detourer::DetourUpdateInputs()
 
 void Detourer::DetourUpdateBattleBindsMenu(DWORD menuType)
 {
-    realUpdateBattleBindsMenu(this, menuType);
+    // When handling p2 menu, swap in and out p2 binds.
+    if ((DWORD)this == GetP2ControllerBindsMenu())
+    {
+        DWORD* battleBinds = GetBattleKeyBinds();
+        DWORD* tempBinds[InputState::BattleBindCount];
+        memcpy(tempBinds, battleBinds, sizeof(tempBinds));
+        memcpy(battleBinds, GInputState.p2BattleKeyBinds, sizeof(tempBinds));
+        realUpdateBattleBindsMenu(this, menuType);
+        memcpy(GInputState.p2BattleKeyBinds, battleBinds, sizeof(tempBinds));
+        memcpy(battleBinds, tempBinds, sizeof(tempBinds));
+    }
+    else
+    {
+      realUpdateBattleBindsMenu(this, menuType);
+    }
 }
 
 DWORD Detourer::DetourSetBattleBind()
 {
-    return realSetBattleBind(this);
+    DWORD p2Menu = GetP2ControllerBindsMenu();
+    if (p2Menu == (DWORD)this)
+    {
+        activeKeyboard = 1;
+    }
+    else
+    {
+        activeKeyboard = 0;
+    }
+
+    DWORD val = realSetBattleBind(this);
+    // reset active keyboard so other functions we don't explicitly manage always get
+    // input from keyboard 1
+    activeKeyboard = 0;
+    return val;
+}
+
+DWORD Detourer::DetourGetKeyState(DWORD key)
+{
+    if (key < RegisteredKeyboard::KeyCount && activeKeyboard < InputState::MaxKeyboards)
+    {
+        RegisteredKeyboard& keyboard = GInputState.keyboards[activeKeyboard];
+        if (keyboard.handle)
+        {
+            return keyboard.keyPresses[keyboard.activePressBuffer][key];
+        }
+    }
+    return 0;
 }
 
 static void MakeRegionWritable(DWORD base, DWORD size)
@@ -254,11 +312,13 @@ static void InitDetours()
     Detourer::realProcessDeferredMessages = GetProcessDeferredMessages();
     Detourer::realUpdateBattleBindsMenu = GetUpdateBattleBindsMenu();
     Detourer::realSetBattleBind = GetSetBattleBind();
+    Detourer::realGetKeyState = GetGetKeyStateFunc();
     LONG (Detourer::* detourViewportWndProc)(UINT, WPARAM, LPARAM) = &Detourer::DetourViewportWndProc;
     void (Detourer::* detourProcessDeferredMessages)(void) = &Detourer::DetourProcessDeferredMessages;
     DWORD (Detourer::* detourUpdateInputs)(void) = &Detourer::DetourUpdateInputs;
     void (Detourer::* detourUpdateBattleBindsMenu)(DWORD) = &Detourer::DetourUpdateBattleBindsMenu;
     DWORD (Detourer::* detourSetBattleBind)(void) = &Detourer::DetourSetBattleBind;
+    DWORD (Detourer::* detourGetKeyState)(DWORD) = &Detourer::DetourGetKeyState;
 
     DetourTransactionBegin();
     DetourAttach(&(PVOID&)Detourer::realUpdateInputs, *(PBYTE*)&detourUpdateInputs);
@@ -266,6 +326,7 @@ static void InitDetours()
     DetourAttach(&(PVOID&)Detourer::realProcessDeferredMessages, *(PBYTE*)&detourProcessDeferredMessages);
     DetourAttach(&(PVOID&)Detourer::realUpdateBattleBindsMenu, *(PBYTE*)&detourUpdateBattleBindsMenu);
     DetourAttach(&(PVOID&)Detourer::realSetBattleBind, *(PBYTE*)&detourSetBattleBind);
+    DetourAttach(&(PVOID&)Detourer::realGetKeyState, *(PBYTE*)&detourGetKeyState);
     DetourTransactionCommit();
 }
 
