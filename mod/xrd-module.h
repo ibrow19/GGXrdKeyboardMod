@@ -34,8 +34,11 @@ DWORD GetP2ControllerBindsMenu();
 DWORD& GetJoystick2ValidFlag();
 // For some reason menu key binds are a char array but battle key binds are not
 char* GetMenuKeyBinds();
-DWORD* GetBattleKeyBinds();
+DWORD* GetBattleKeyBinds(DWORD player);
 InputMaskPair* GetMenuInputMaskPairs();
 DWORD GetInputActor();
 DWORD& GetP1MenuMask(DWORD inputActor);
 DWORD& GetP2MenuMask(DWORD inputActor);
+
+static constexpr DWORD BattleBindsSize = 0x50;
+static constexpr DWORD BattleBindCount = 19;

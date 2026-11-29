@@ -111,9 +111,9 @@ char* GetMenuKeyBinds()
     return (char*)(GModuleBase + 0x1adb6d0);
 }
 
-DWORD* GetBattleKeyBinds()
+DWORD* GetBattleKeyBinds(DWORD player)
 {
-    return (DWORD*)(GModuleBase + 0x1afdbc4);
+    return (DWORD*)(GModuleBase + 0x1afdbc4 + player * BattleBindsSize);
 }
 
 InputMaskPair* GetMenuInputMaskPairs()

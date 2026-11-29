@@ -32,9 +32,6 @@ struct InputState
 {
     static constexpr DWORD MaxKeyboards = 2;
     RegisteredKeyboard keyboards[MaxKeyboards];
-
-    static constexpr DWORD BattleBindCount = 19;
-    DWORD p2BattleKeyBinds[BattleBindCount];
 };
 static InputState GInputState = {};
 
@@ -237,17 +234,22 @@ DWORD Detourer::DetourUpdateInputs()
 
 void Detourer::DetourUpdateBattleBindsMenu(DWORD menuType)
 {
-    // When handling p2 menu, swap in and out p2 binds.
+    // When handling p2 menu, copy p2 to p1 binds so they get displayed
+    // (It always tries to display p1 binds)
     if ((DWORD)this == GetP2ControllerBindsMenu())
     {
-        DWORD* battleBinds = GetBattleKeyBinds();
-        DWORD tempBinds[InputState::BattleBindCount];
-        constexpr DWORD bindsSize = sizeof(tempBinds);
-        memcpy(tempBinds, battleBinds, bindsSize);
-        memcpy(battleBinds, GInputState.p2BattleKeyBinds, bindsSize);
+        DWORD* p1Binds = GetBattleKeyBinds(0);
+        DWORD* p2Binds = GetBattleKeyBinds(1);
+        BYTE tempBinds[BattleBindsSize];
+
+        memcpy(tempBinds, p1Binds, BattleBindsSize);
+        memcpy(p1Binds, p2Binds, BattleBindsSize);
+
         realUpdateBattleBindsMenu(this, menuType);
-        memcpy(GInputState.p2BattleKeyBinds, battleBinds, bindsSize);
-        memcpy(battleBinds, tempBinds, bindsSize);
+
+        // Don't copy p1 binds back to p2 as they might have been updated
+        // during the above call
+        memcpy(p1Binds, tempBinds, BattleBindsSize);
     }
     else
     {
@@ -263,23 +265,15 @@ DWORD Detourer::DetourSetBattleBind()
     if (p2Menu == (DWORD)this)
     {
         activeKeyboard = 1;
-        DWORD* battleBinds = GetBattleKeyBinds();
-        DWORD tempBinds[InputState::BattleBindCount];
-        constexpr DWORD bindsSize = sizeof(tempBinds);
-        memcpy(tempBinds, battleBinds, bindsSize);
-        memcpy(battleBinds, GInputState.p2BattleKeyBinds, bindsSize);
-        returnVal = realSetBattleBind(this);
-        memcpy(GInputState.p2BattleKeyBinds, battleBinds, bindsSize);
-        memcpy(battleBinds, tempBinds, bindsSize);
     }
     else
     {
         activeKeyboard = 0;
-        returnVal = realSetBattleBind(this);
     }
 
     // reset active keyboard so other functions we don't explicitly manage always get
     // input from keyboard 1
+    returnVal = realSetBattleBind(this);
     activeKeyboard = 0;
     return returnVal;
 }
@@ -421,7 +415,9 @@ static void InitKeyBindsDisplay()
 
 static void InitKeyBinds()
 {
-    memcpy(GInputState.p2BattleKeyBinds, GetBattleKeyBinds(), sizeof(GInputState.p2BattleKeyBinds));
+    // The game has key binds for player 2 that it normally never uses. We
+    // initialise these with the current player 1 binds.
+    memcpy(GetBattleKeyBinds(1), GetBattleKeyBinds(0), BattleBindsSize);
 }
 
 extern "C" __declspec(dllexport) unsigned int RunInitThread(void*)
