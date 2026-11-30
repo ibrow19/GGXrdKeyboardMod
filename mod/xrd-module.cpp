@@ -72,6 +72,11 @@ DWORD GetKeyboardMenuInputInstruction()
     return GModuleBase + 0xb96188;
 }
 
+DWORD GetKeyboardBattleInputInstruction()
+{
+    return GModuleBase + 0xb961cf;
+}
+
 DWORD GetP1MenuMaskClearInstruction()
 {
     return GModuleBase + 0xb96018;
@@ -80,6 +85,16 @@ DWORD GetP1MenuMaskClearInstruction()
 DWORD GetP2MenuMaskClearInstruction()
 {
     return GModuleBase + 0xb9602a;
+}
+
+DWORD GetP1BattleMaskClearInstruction()
+{
+    return GModuleBase + 0xb96021;
+}
+
+DWORD GetP2BattleMaskClearInstruction()
+{
+    return GModuleBase + 0xb9603c;
 }
 
 DWORD GetDisplayBattleKeyBindsInstruction()
@@ -130,9 +145,15 @@ DWORD GetInputActor()
     return ptr2;
 }
 
-DWORD& GetP1MenuMask(DWORD inputActor)
+static constexpr DWORD InputMaskDataSize = 0x38;
+DWORD& GetMenuMask(DWORD inputActor, DWORD player)
 {
-    return *(DWORD*)(inputActor + 0x50);
+    return *(DWORD*)(inputActor + 0x50 + player * InputMaskDataSize);
+}
+
+DWORD& GetBattleMask(DWORD inputActor, DWORD player)
+{
+    return *(DWORD*)(inputActor + 0x6c + player * InputMaskDataSize);
 }
 
 DWORD& GetP2MenuMask(DWORD inputActor)

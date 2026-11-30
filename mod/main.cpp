@@ -128,7 +128,6 @@ static void ProcessRawInput(const RAWINPUT& rawIn)
                 break;
             }
         }
-
     }
 }
 
@@ -200,35 +199,41 @@ void Detourer::DetourProcessDeferredMessages()
 
 DWORD Detourer::DetourUpdateInputs()
 {
-    // Clear masks since native code no longer does it with our changes.
-    DWORD& p1MenuMask = GetP1MenuMask((DWORD)this);
-    DWORD& p2MenuMask = GetP2MenuMask((DWORD)this);
-    p1MenuMask = 0;
-    p2MenuMask = 0;
-    const RegisteredKeyboard& p1Keyboard = GInputState.keyboards[0];
-    const RegisteredKeyboard& p2Keyboard = GInputState.keyboards[1];
-
-    // TODO: only set highest prio input same as native code?
-    auto handleKeyboard = [](const RegisteredKeyboard& keyboard, DWORD& mask)
+    char* menuBinds = GetMenuKeyBinds();
+    InputMaskPair* menuMaskPairs = GetMenuInputMaskPairs();
+    for (DWORD i = 0; i < InputState::MaxKeyboards; ++i)
     {
+        DWORD& menuMask = GetMenuMask((DWORD)this, i);
+        DWORD& battleMask = GetBattleMask((DWORD)this, i);
+
+        // Clear masks since native code no longer does it with our changes.
+        menuMask = 0;
+        battleMask = 0;
+
+        const RegisteredKeyboard& keyboard = GInputState.keyboards[i];
         if (keyboard.handle)
         {
-            char* binds = GetMenuKeyBinds();
-            constexpr DWORD menuBindCount = 14;
-            for (DWORD i = 0; i < menuBindCount; ++i)
+            DWORD* battleBinds =  GetBattleKeyBinds(i);
+            for (DWORD j = 0; j < MenuBindCount; ++j)
             {
-                UINT key = (UINT)binds[i];
+                UINT key = (UINT)menuBinds[j];
                 if ((key < RegisteredKeyboard::KeyCount) && keyboard.keyStates[key])
                 {
-                    InputMaskPair* maskPairs = GetMenuInputMaskPairs();
-                    mask |= maskPairs[i].mask;
+                    menuMask |= menuMaskPairs[j].mask;
                 }
             }
+            DWORD battleMaskValue = 1;
+            for (DWORD j = 0; j < BattleBindCount; ++j)
+            {
+                UINT key = (UINT)battleBinds[j];
+                if ((key < RegisteredKeyboard::KeyCount) && keyboard.keyStates[key])
+                {
+                    battleMask |= battleMaskValue;
+                }
+                battleMaskValue <<= 1;
+            }
         }
-    };
-
-    handleKeyboard(p1Keyboard, p1MenuMask);
-    handleKeyboard(p2Keyboard, p2MenuMask);
+    }
     return realUpdateInputs(this);
 }
 
@@ -391,9 +396,10 @@ static void ReplaceWithNop(DWORD instruction, DWORD count)
 
 static void InitInputManagementInstructions()
 {
-    // This instruction sets the menu input mask for p1 based on keyboard
-    // input. Since we are using our own bindings we replace it with NOPs.
+    // These instructions set the menu/battle input masks based on keyboard
+    // input. Since we are using our own bindings we replace them with NOPs.
     ReplaceWithNop(GetKeyboardMenuInputInstruction(), 3);
+    ReplaceWithNop(GetKeyboardBattleInputInstruction(), 3);
 
     // Instructions clearing input masks at start of input actor tick.
     // We want to do our own handling of these masks at the start of the
@@ -401,6 +407,8 @@ static void InitInputManagementInstructions()
     // before doing the modifications we want.
     ReplaceWithNop(GetP1MenuMaskClearInstruction(), 3);
     ReplaceWithNop(GetP2MenuMaskClearInstruction(), 6);
+    ReplaceWithNop(GetP1BattleMaskClearInstruction(), 3);
+    ReplaceWithNop(GetP2BattleMaskClearInstruction(), 6);
 }
 
 static void InitKeyBindsDisplay()
