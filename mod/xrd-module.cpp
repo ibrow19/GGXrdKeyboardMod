@@ -4,6 +4,11 @@
 
 static DWORD GModuleBase = 0;
 
+DWORD GetXrdBase()
+{
+    return GModuleBase;
+}
+
 void InitXrdModuleBase()
 {
     const char* exeName = "GuiltyGearXrd.exe";
@@ -55,6 +60,21 @@ SetBattleBindFunc GetSetBattleBind()
 GetKeyStateFunc GetGetKeyStateFunc()
 {
     return (GetKeyStateFunc)(GModuleBase + 0xb94f70);
+}
+
+InitNotification1Func GetInitNotification1()
+{
+    return (InitNotification1Func)(GModuleBase + 0x979cf0);
+}
+
+InitNotification2Func GetInitNotification2()
+{
+    return (InitNotification2Func)(GModuleBase + 0x9a1880);
+}
+
+DisplayNotificationFunc GetDisplayNotification()
+{
+    return (DisplayNotificationFunc)(GModuleBase + 0x9b0570);
 }
 
 DWORD GetControllerReservationPaddingLocation()

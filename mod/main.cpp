@@ -166,8 +166,26 @@ LONG Detourer::DetourViewportWndProc(UINT message, WPARAM wParam, LPARAM lParam)
     return realViewportWndProc(this, message, wParam, lParam);
 }
 
+static void DisplayTestNotification()
+{
+    InitNotification1Func init1 = GetInitNotification1();
+    InitNotification2Func init2 = GetInitNotification2();
+    DisplayNotificationFunc display = GetDisplayNotification();
+
+    Notification testNotification;
+    init1(&testNotification);
+    init2(&testNotification);
+
+    DWORD base = GetXrdBase();
+    testNotification.fName = base + 0x12e28a4;
+
+    display(&testNotification, 0 , 1);
+}
+
 void Detourer::DetourProcessDeferredMessages()
 {
+    DisplayTestNotification();
+
     // Handle unregistering keyboards after unregister key held long enough
     for (DWORD i = 0; i < InputState::MaxKeyboards; ++i)
     {

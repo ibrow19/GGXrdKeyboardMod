@@ -9,12 +9,35 @@ typedef void(__thiscall* UpdateBattleBindsMenuFunc)(LPVOID thisParam, DWORD menu
 typedef DWORD(__thiscall* SetBattleBindFunc)(LPVOID thisParam);
 typedef DWORD(__thiscall* SetBattleBindFunc)(LPVOID thisParam);
 typedef DWORD(__thiscall* GetKeyStateFunc)(LPVOID thisParam, DWORD key);
+typedef DWORD(__fastcall* InitNotification1Func)(LPVOID notification);
+typedef void(__fastcall* InitNotification2Func)(LPVOID notification);
+typedef void(__cdecl* DisplayNotificationFunc)(LPVOID notification, DWORD flag1, DWORD flag2);
+
+struct Notification
+{
+    DWORD padding1[2];
+    float pos1; // 0x8
+    float pos2; // 0xc
+    float pos3; // 0x10
+    float pos4; // 0x14
+    float float1; // 0x18
+    DWORD padding2[3];
+    DWORD fName; // 0x28
+    DWORD padding3[3];
+    float float3; // 0x38
+    float float4; // 0x3c
+    DWORD padding4[69];
+};
+static_assert(sizeof(Notification) == 0x154);
 
 struct InputMaskPair
 {
     DWORD index;
     DWORD mask;
 };
+
+// TODO: remove after testing
+DWORD GetXrdBase();
 
 void InitXrdModuleBase();
 ViewportWndProcFunc GetViewportWndProc();
@@ -23,6 +46,9 @@ UpdateInputsFunc GetUpdateInputs();
 UpdateBattleBindsMenuFunc GetUpdateBattleBindsMenu();
 SetBattleBindFunc GetSetBattleBind();
 GetKeyStateFunc GetGetKeyStateFunc();
+InitNotification1Func GetInitNotification1();
+InitNotification2Func GetInitNotification2();
+DisplayNotificationFunc GetDisplayNotification();
 DWORD GetControllerReservationPaddingLocation();
 DWORD GetControllerReservationJumpLocation();
 DWORD GetKeyboardMenuInputInstruction();
