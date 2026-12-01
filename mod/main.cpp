@@ -43,6 +43,11 @@ struct InputState
     RegisteredKeyboard keyboards[MaxKeyboards];
     InputNotificationState notification;
 
+    // While the game does have unused memory allocated for p2 key binds,
+    // using those could leave the player with odd bugs when they stop
+    // using the mod. So to be safe we'll just use separate binds.
+    DWORD p2BattleKeyBinds[BattleBindsSize / sizeof(DWORD)];
+
     // Since windows doesn't clearly define a maximum RAWINPUT device count 
     // we may need to reallocate the buffer for GetRawInputDeviceList. To 
     // avoid constant malloc calls we'll keep the buffer around between 
@@ -371,7 +376,6 @@ DWORD Detourer::DetourUpdateInputs()
         const RegisteredKeyboard& keyboard = GInputState.keyboards[i];
         if (keyboard.handle)
         {
-            DWORD* battleBinds =  GetBattleKeyBinds(i);
             for (DWORD j = 0; j < MenuBindCount; ++j)
             {
                 UINT key = (UINT)menuBinds[j];
@@ -379,6 +383,16 @@ DWORD Detourer::DetourUpdateInputs()
                 {
                     menuMask |= menuMaskPairs[j].mask;
                 }
+            }
+
+            DWORD* battleBinds;
+            if (i == 0)
+            {
+                battleBinds = GetBattleKeyBinds(0);
+            }
+            else
+            {
+                battleBinds = GInputState.p2BattleKeyBinds;
             }
             DWORD battleMaskValue = 1;
             for (DWORD j = 0; j < BattleBindCount; ++j)
@@ -397,22 +411,30 @@ DWORD Detourer::DetourUpdateInputs()
 
 void Detourer::DetourUpdateBattleBindsMenu(DWORD menuType)
 {
-    // When handling p2 menu, copy p2 to p1 binds so they get displayed
-    // (It always tries to display p1 binds)
     if ((DWORD)this == GetP2ControllerBindsMenu())
     {
         DWORD* p1Binds = GetBattleKeyBinds(0);
         DWORD* p2Binds = GetBattleKeyBinds(1);
+        DWORD* modP2Binds = GInputState.p2BattleKeyBinds;
         BYTE tempBinds[BattleBindsSize];
 
+        // When handling p2 menu, copy p2 to p1 binds so they get displayed
+        // (It always tries to display p1 binds)
         memcpy(tempBinds, p1Binds, BattleBindsSize);
-        memcpy(p1Binds, p2Binds, BattleBindsSize);
+        memcpy(p1Binds, modP2Binds, BattleBindsSize);
+   
+        // Copy mod p2 binds to game's p2 binds while update happens
+        memcpy(p2Binds, modP2Binds, BattleBindsSize);
 
         realUpdateBattleBindsMenu(this, menuType);
 
         // Don't copy p1 binds back to p2 as they might have been updated
         // during the above call
         memcpy(p1Binds, tempBinds, BattleBindsSize);
+
+        // Copy back p2 binds and clear game's p2 binds to avoid any issues.
+        memcpy(modP2Binds, p2Binds, BattleBindsSize);
+        memset(p2Binds, 0, BattleBindsSize);
     }
     else
     {
@@ -573,9 +595,8 @@ static void InitKeyBindsDisplay()
 
 static void InitKeyBinds()
 {
-    // The game has key binds for player 2 that it normally never uses. We
-    // initialise these with the current player 1 binds.
-    memcpy(GetBattleKeyBinds(1), GetBattleKeyBinds(0), BattleBindsSize);
+    // Initialise our p2 binds with the current player 1 binds.
+    memcpy(GInputState.p2BattleKeyBinds, GetBattleKeyBinds(0), BattleBindsSize);
 }
 
 static void InitInputState()
