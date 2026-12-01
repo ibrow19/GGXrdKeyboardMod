@@ -22,7 +22,7 @@ struct RegisteredKeyboard
     UINT keyPresses[2][KeyCount];
     DWORD activePressBuffer = 0;
 
-    static constexpr USHORT RegisterKey = 0x4B;
+    static constexpr USHORT RegisterKey = 0x0D;
     static constexpr USHORT UnregisterKey = 0x1B;
     static constexpr UINT HeldFramesForUnregister = 180;
     // Tracker for how many frames Enter has been held to trigger unregister
