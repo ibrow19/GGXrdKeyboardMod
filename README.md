@@ -1,9 +1,24 @@
 # Xrd Keyboard Mod
-When injected this mod prevents newly connected controllers from using the first controller slot. This reserves the first controller slot for the keyboard and prevents controllers and keyboard inputs overlapping.
+This mod adds functionality to the PC version of Guilty Gear Xrd Rev 2 to allow independently registering two keyboards and using them for different players in local versus.
 
-If injected when a controller is already in use, whichever controller is currently in the first slot will need to be unattached and then reattached to cede that slot to the keyboard.
+It solves the following issues present in the un-modded version of Xrd:
+- With one keyboard and one controller connected it is not possible to play local versus mode as they both register as player 1
+- It is not possible to have two players with separate keyboards play against each other in local versus.
 
-## Running the mod
+## Using the mod
+### Injection
 - Grab the latest build from releases and unzip it.
 - Open Guilty Gear Xrd.
 - Run GGXrdKeyboardModInjector.exe
+
+### Controls
+- Enter - Register a keyboard
+- Hold Esc - unregister a keyboard
+- Ctrl + Enter - swap a keyboard between player 1 and player 2 (only available when only one keyboard is connected)
+
+### Examples
+When injecting you will get the following message to confirm successful injection:
+<img width="2560" height="1440" alt="image" src="https://github.com/user-attachments/assets/99f24658-54ba-47f7-9dcf-315c8262cf36" />
+
+When registering a keyboard, unregistering a keyboard, or swapping a keyboard between players you will get a message similar to this to confirm the action:
+<img width="2558" height="1440" alt="image" src="https://github.com/user-attachments/assets/67396a22-87ca-41c7-bb32-9fc67dfaa136" />
