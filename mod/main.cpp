@@ -22,8 +22,9 @@ struct RegisteredKeyboard
     UINT keyPresses[2][KeyCount];
     DWORD activePressBuffer = 0;
 
-    static constexpr USHORT RegisterKey = 0x0D;
-    static constexpr USHORT UnregisterKey = 0x1B;
+    static constexpr USHORT RegisterKey = 0x0d;
+    static constexpr USHORT UnregisterKey = 0x1b;
+    static constexpr USHORT SwapPlayerKey = 0x0d;
     static constexpr UINT HeldFramesForUnregister = 180;
     // Tracker for how many frames Enter has been held to trigger unregister
     UINT unregisterFrames = 0;
@@ -247,6 +248,17 @@ void Detourer::DetourProcessDeferredMessages()
     // or a strong reason it shouldn't be here then it might as well be here.
     TickNotification();
 
+    // We need to signal that the second controller (now used by the
+    // second keyboard) is a valid controller for controller selection.
+    // We do that by setting this flag in the relevant Joystick
+    // Need to continuously set this each frame to account for the fact 
+    // that mod could be injected while second controller connected then
+    // later diconnected clearing this flag again.
+    if (GInputState.keyboards[1].handle)
+    {
+        GetJoystick2ValidFlag() = 1;
+    }
+
     // Grow device list if necessary
     UINT currentDeviceCount = 0;
     GetRawInputDeviceList(NULL, &currentDeviceCount, sizeof(RAWINPUTDEVICELIST));
@@ -293,25 +305,49 @@ void Detourer::DetourProcessDeferredMessages()
                     SetNotification(u"Keyboard 2 disconnected");
                 }
             }
-            else if (keyboard.keyStates[RegisteredKeyboard::UnregisterKey])
+            else 
             {
-                ++keyboard.unregisterFrames;
-                if (keyboard.unregisterFrames >= RegisteredKeyboard::HeldFramesForUnregister)
+                if (keyboard.keyStates[RegisteredKeyboard::UnregisterKey])
                 {
+                    ++keyboard.unregisterFrames;
+                    if (keyboard.unregisterFrames >= RegisteredKeyboard::HeldFramesForUnregister)
+                    {
+                        memset(&keyboard, 0, sizeof(keyboard));
+                        if (i == 0)
+                        {
+                            SetNotification(u"Keyboard 1 unregistered");
+                        }
+                        else
+                        {
+                            SetNotification(u"Keyboard 2 unregistered");
+                        }
+                    }
+                }
+                else
+                {
+                    keyboard.unregisterFrames = 0;
+                }
+
+
+                // Ctrl + swap key press swaps player if other keyboard is unused.
+                constexpr UINT ctrlKey = 0x11;
+                RegisteredKeyboard& otherKeyboard = GInputState.keyboards[(i + 1) % 2];
+                if (!otherKeyboard.handle
+                && keyboard.keyPresses[keyboard.activePressBuffer][RegisteredKeyboard::SwapPlayerKey] 
+                && keyboard.keyStates[ctrlKey])
+                {
+                    memcpy(&otherKeyboard, &keyboard, sizeof(keyboard));
                     memset(&keyboard, 0, sizeof(keyboard));
                     if (i == 0)
                     {
-                        SetNotification(u"Keyboard 1 unregistered");
+                        SetNotification(u"Swapped keyboard 1 to player 2");
                     }
                     else
                     {
-                        SetNotification(u"Keyboard 2 unregistered");
+                        SetNotification(u"Swapped keyboard 2 to player 1");
                     }
+                    break;
                 }
-            }
-            else
-            {
-                keyboard.unregisterFrames = 0;
             }
         }
     }
@@ -487,7 +523,7 @@ static void InitControllerReservation()
     jumpBytes[0] = 0xeb;
     jumpBytes[1] = 0x91;
 
-    // mov ebx 1
+    // mov ebx 2
     // then jump to just after the instruction that jumped here
     paddingBytes[0] = 0xbb;
     paddingBytes[1] = 0x02;
@@ -496,14 +532,6 @@ static void InitControllerReservation()
     paddingBytes[4] = 0x00;
     paddingBytes[5] = 0xeb;
     paddingBytes[6] = 0x68;
-
-    // We also need to signal that the second controller (now used by the
-    // second keyboard) is a valid controller for controller selection.
-    // We do that by setting this flag in the relevant Joystick
-    // TODO: probably need to continuously set this flag to account for the
-    // fact that mod could be injected while second controller connected then
-    // later diconnected clearing this flag again.
-    GetJoystick2ValidFlag() = 1;
 }
 
 static void ReplaceWithNop(DWORD instruction, DWORD count)
@@ -568,7 +596,7 @@ extern "C" __declspec(dllexport) unsigned int RunInitThread(void*)
     InitXrdModuleBase();
     InitDetours();
     InitInputManagementInstructions();
-    InitControllerReservation();
+    //InitControllerReservation();
     InitKeyBindsDisplay();
     InitKeyBinds();
     InitRawInput();
