@@ -4,11 +4,6 @@
 
 static DWORD GModuleBase = 0;
 
-DWORD GetXrdBase()
-{
-    return GModuleBase;
-}
-
 void InitXrdModuleBase()
 {
     const char* exeName = "GuiltyGearXrd.exe";
@@ -179,4 +174,27 @@ DWORD& GetBattleMask(DWORD inputActor, DWORD player)
 DWORD& GetP2MenuMask(DWORD inputActor)
 {
     return *(DWORD*)(inputActor + 0x88);
+}
+
+DWORD GetFNameTable()
+{
+    DWORD menuObject = *(DWORD*)(GModuleBase + 0x1611d2c);
+    assert(menuObject);
+    DWORD ptr1 = *(DWORD*)(menuObject + 0x4);
+    assert(ptr1);
+    DWORD ptr2 = *(DWORD*)(ptr1 + 0x514);
+    assert(ptr2);
+    DWORD tablePtr = *(DWORD*)(ptr2 + 0xc);
+    assert(tablePtr);
+    return tablePtr;
+}
+
+char16_t** GetMomMasterKeyFNameTableEntry(DWORD table)
+{
+    return (char16_t**)(table + 0x45c18);
+}
+
+DWORD GetMomMasterKeyFNameId()
+{
+    return GModuleBase + 0x12e28a4;
 }

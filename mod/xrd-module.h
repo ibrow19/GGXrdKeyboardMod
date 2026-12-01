@@ -11,13 +11,13 @@ typedef DWORD(__thiscall* SetBattleBindFunc)(LPVOID thisParam);
 typedef DWORD(__thiscall* GetKeyStateFunc)(LPVOID thisParam, DWORD key);
 typedef DWORD(__fastcall* InitNotification1Func)(LPVOID notification);
 typedef void(__fastcall* InitNotification2Func)(LPVOID notification);
-typedef void(__cdecl* DisplayNotificationFunc)(LPVOID notification, DWORD flag1, DWORD flag2);
+typedef void(__cdecl* DisplayNotificationFunc)(LPVOID notification, DWORD flag1, DWORD useBackground);
 
 struct Notification
 {
     DWORD padding1[2];
-    float pos1; // 0x8
-    float pos2; // 0xc
+    float x; // 0x8
+    float y; // 0xc
     float pos3; // 0x10
     float pos4; // 0x14
     float float1; // 0x18
@@ -35,9 +35,6 @@ struct InputMaskPair
     DWORD index;
     DWORD mask;
 };
-
-// TODO: remove after testing
-DWORD GetXrdBase();
 
 void InitXrdModuleBase();
 ViewportWndProcFunc GetViewportWndProc();
@@ -60,6 +57,9 @@ DWORD GetP2BattleMaskClearInstruction();
 DWORD GetDisplayBattleKeyBindsInstruction();
 DWORD GetKeyBindOtherSideErrorInstruction();
 DWORD GetP2ControllerBindsMenu();
+DWORD GetFNameTable();
+char16_t** GetMomMasterKeyFNameTableEntry(DWORD table);
+DWORD GetMomMasterKeyFNameId();
 DWORD& GetJoystick2ValidFlag();
 // For some reason menu key binds are a char array but battle key binds are not
 char* GetMenuKeyBinds();

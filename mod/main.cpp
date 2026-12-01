@@ -28,10 +28,19 @@ struct RegisteredKeyboard
     // Tracker for how many frames Enter has been held to trigger unregister
     UINT unregisterFrames = 0;
 };
+struct InputNotificationState
+{
+    char16_t* originalFNameTableEntry;
+    char16_t** fNameTableEntry;
+    bool active;
+    DWORD counter;
+    static constexpr DWORD frameDuration = 180;
+};
 struct InputState
 {
     static constexpr DWORD MaxKeyboards = 2;
     RegisteredKeyboard keyboards[MaxKeyboards];
+    InputNotificationState notification;
 };
 static InputState GInputState = {};
 
@@ -89,6 +98,56 @@ static void InitRawInput()
     }
 }
 
+static void InitNotification()
+{
+    InputNotificationState& notif = GInputState.notification;
+    DWORD fNameTable = GetFNameTable();
+    notif.fNameTableEntry = GetMomMasterKeyFNameTableEntry(fNameTable);
+    notif.originalFNameTableEntry = *notif.fNameTableEntry;
+}
+
+static void SetNotification(char16_t* message)
+{
+    InputNotificationState& notif = GInputState.notification;
+    notif.active = true;
+    notif.counter = 0;
+    *notif.fNameTableEntry = message;
+}
+
+static void TickNotification()
+{
+    InputNotificationState& notif = GInputState.notification;
+    if (notif.active)
+    {
+        if (notif.counter < InputNotificationState::frameDuration)
+        {
+            ++notif.counter;
+            InitNotification1Func init1 = GetInitNotification1();
+            InitNotification2Func init2 = GetInitNotification2();
+            DisplayNotificationFunc display = GetDisplayNotification();
+
+            Notification notifDisplay;
+            init1(&notifDisplay);
+            init2(&notifDisplay);
+            notifDisplay.y = 50.f;
+
+            // We need to hijack an fname for this so we're using something
+            // from MOM mode which shouldn't be disruptive to use. If for some 
+            // reason someone plays MOM mode with this mod they may get some 
+            // broken UI elements.
+            notifDisplay.fName = GetMomMasterKeyFNameId();
+
+            display(&notifDisplay, 0 , 1);
+        }
+        else
+        {
+            notif.active = false;
+            notif.counter = 0;
+            *notif.fNameTableEntry = notif.originalFNameTableEntry;
+        }
+    }
+}
+
 static void ProcessRawInput(const RAWINPUT& rawIn)
 {
     const RAWKEYBOARD& rawKey = rawIn.data.keyboard;
@@ -124,7 +183,22 @@ static void ProcessRawInput(const RAWINPUT& rawIn)
             if (!keyboard.handle)
             {
                 keyboard.handle = rawIn.header.hDevice;
-                MessageBox(NULL, "Keyboard registered", AppName, MB_OK);
+                if (i == 0)
+                {
+
+    // Can't use constexpr for these as they need an address
+    //static const char16_t* injectMessage = "Keyboard mod injected";
+    //static const char16_t* p2RegisterMessage = "Keyboard 2 registered";
+    //static const char16_t* p1UnregisterMessage = "Keyboard 1 unregistered";
+    //static const char16_t* p2UnregisterMessage = "Keyboard 2 unregistered";
+    //                static const char16_t* p1RegisterMessage = "Keyboard 1 registered";
+
+                    SetNotification(u"Keyboard 1 registered");
+                }
+                else
+                {
+                    SetNotification(u"Keyboard 2 registered");
+                }
                 break;
             }
         }
@@ -166,25 +240,12 @@ LONG Detourer::DetourViewportWndProc(UINT message, WPARAM wParam, LPARAM lParam)
     return realViewportWndProc(this, message, wParam, lParam);
 }
 
-static void DisplayTestNotification()
-{
-    InitNotification1Func init1 = GetInitNotification1();
-    InitNotification2Func init2 = GetInitNotification2();
-    DisplayNotificationFunc display = GetDisplayNotification();
-
-    Notification testNotification;
-    init1(&testNotification);
-    init2(&testNotification);
-
-    DWORD base = GetXrdBase();
-    testNotification.fName = base + 0x12e28a4;
-
-    display(&testNotification, 0 , 1);
-}
-
 void Detourer::DetourProcessDeferredMessages()
 {
-    DisplayTestNotification();
+    // Should we be handling notification displaying when processing keyboard
+    // input? Almost certainly not. But until we find a better place for this
+    // or a strong reason it shouldn't be here then it might as well be here.
+    TickNotification();
 
     // Handle unregistering keyboards after unregister key held long enough
     for (DWORD i = 0; i < InputState::MaxKeyboards; ++i)
@@ -198,7 +259,14 @@ void Detourer::DetourProcessDeferredMessages()
                 if (keyboard.unregisterFrames >= RegisteredKeyboard::HeldFramesForUnregister)
                 {
                     memset(&keyboard, 0, sizeof(keyboard));
-                    MessageBox(NULL, "Keyboard unregistered", AppName, MB_OK);
+                    if (i == 0)
+                    {
+                        SetNotification(u"Keyboard 1 unregistered");
+                    }
+                    else
+                    {
+                        SetNotification(u"Keyboard 2 unregistered");
+                    }
                 }
             }
             else
@@ -396,7 +464,7 @@ static void InitControllerReservation()
     // We also need to signal that the second controller (now used by the
     // second keyboard) is a valid controller for controller selection.
     // We do that by setting this flag in the relevant Joystick
-    // TODO: probably need to continuously set this flag to account for that
+    // TODO: probably need to continuously set this flag to account for the
     // fact that mod could be injected while second controller connected then
     // later diconnected clearing this flag again.
     GetJoystick2ValidFlag() = 1;
@@ -462,6 +530,8 @@ extern "C" __declspec(dllexport) unsigned int RunInitThread(void*)
     InitKeyBindsDisplay();
     InitKeyBinds();
     InitRawInput();
+    InitNotification();
+    SetNotification(u"Keyboard mod injected");
     return 1;
 }
 
