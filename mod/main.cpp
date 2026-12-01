@@ -34,13 +34,22 @@ struct InputNotificationState
     char16_t** fNameTableEntry;
     bool active;
     DWORD counter;
-    static constexpr DWORD frameDuration = 180;
+    static constexpr DWORD FrameDuration = 180;
 };
 struct InputState
 {
     static constexpr DWORD MaxKeyboards = 2;
     RegisteredKeyboard keyboards[MaxKeyboards];
     InputNotificationState notification;
+
+    // Since windows doesn't clearly define a maximum RAWINPUT device count 
+    // we may need to reallocate the buffer for GetRawInputDeviceList. To 
+    // avoid constant malloc calls we'll keep the buffer around between 
+    // frames and only increase it when necessary. The default of 256 should 
+    // cover 99% of cases though.
+    static constexpr DWORD DefaultDeviceCount = 256;
+    DWORD deviceCount = 0;
+    RAWINPUTDEVICELIST* deviceList = nullptr;
 };
 static InputState GInputState = {};
 
@@ -119,7 +128,7 @@ static void TickNotification()
     InputNotificationState& notif = GInputState.notification;
     if (notif.active)
     {
-        if (notif.counter < InputNotificationState::frameDuration)
+        if (notif.counter < InputNotificationState::FrameDuration)
         {
             ++notif.counter;
             InitNotification1Func init1 = GetInitNotification1();
@@ -185,14 +194,6 @@ static void ProcessRawInput(const RAWINPUT& rawIn)
                 keyboard.handle = rawIn.header.hDevice;
                 if (i == 0)
                 {
-
-    // Can't use constexpr for these as they need an address
-    //static const char16_t* injectMessage = "Keyboard mod injected";
-    //static const char16_t* p2RegisterMessage = "Keyboard 2 registered";
-    //static const char16_t* p1UnregisterMessage = "Keyboard 1 unregistered";
-    //static const char16_t* p2UnregisterMessage = "Keyboard 2 unregistered";
-    //                static const char16_t* p1RegisterMessage = "Keyboard 1 registered";
-
                     SetNotification(u"Keyboard 1 registered");
                 }
                 else
@@ -236,7 +237,6 @@ LONG Detourer::DetourViewportWndProc(UINT message, WPARAM wParam, LPARAM lParam)
             }
         }
     }
-
     return realViewportWndProc(this, message, wParam, lParam);
 }
 
@@ -247,13 +247,53 @@ void Detourer::DetourProcessDeferredMessages()
     // or a strong reason it shouldn't be here then it might as well be here.
     TickNotification();
 
+    // Grow device list if necessary
+    UINT currentDeviceCount = 0;
+    GetRawInputDeviceList(NULL, &currentDeviceCount, sizeof(RAWINPUTDEVICELIST));
+    if (currentDeviceCount > GInputState.deviceCount)
+    {
+        delete [] GInputState.deviceList;
+        GInputState.deviceCount = currentDeviceCount;
+        GInputState.deviceList = new RAWINPUTDEVICELIST[currentDeviceCount];
+    }
+    // Ignore device list if getting devices fails
+    if (GetRawInputDeviceList(GInputState.deviceList, &currentDeviceCount, sizeof(RAWINPUTDEVICELIST)) == -1)
+    {
+        currentDeviceCount = 0;
+    }
+
     // Handle unregistering keyboards after unregister key held long enough
     for (DWORD i = 0; i < InputState::MaxKeyboards; ++i)
     {
         RegisteredKeyboard& keyboard = GInputState.keyboards[i];
         if (keyboard.handle)
         {
-            if (keyboard.keyStates[RegisteredKeyboard::UnregisterKey])
+            // Swap press buffers and clear old presses.
+            memset(keyboard.keyPresses[keyboard.activePressBuffer], 0, sizeof(keyboard.keyPresses[0]));
+            keyboard.activePressBuffer = (keyboard.activePressBuffer + 1) % 2;
+
+            bool found = false;
+            for (DWORD j = 0; j < currentDeviceCount; ++j)
+            {
+                if (GInputState.deviceList[j].hDevice == keyboard.handle)
+                {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found)
+            {
+                memset(&keyboard, 0, sizeof(keyboard));
+                if (i == 0)
+                {
+                    SetNotification(u"Keyboard 1 disconnected");
+                }
+                else
+                {
+                    SetNotification(u"Keyboard 2 disconnected");
+                }
+            }
+            else if (keyboard.keyStates[RegisteredKeyboard::UnregisterKey])
             {
                 ++keyboard.unregisterFrames;
                 if (keyboard.unregisterFrames >= RegisteredKeyboard::HeldFramesForUnregister)
@@ -273,10 +313,6 @@ void Detourer::DetourProcessDeferredMessages()
             {
                 keyboard.unregisterFrames = 0;
             }
-
-            // Swap press buffers and clear old presses.
-            memset(keyboard.keyPresses[keyboard.activePressBuffer], 0, sizeof(keyboard.keyPresses[0]));
-            keyboard.activePressBuffer = (keyboard.activePressBuffer + 1) % 2;
         }
     }
 
@@ -514,6 +550,12 @@ static void InitKeyBinds()
     memcpy(GetBattleKeyBinds(1), GetBattleKeyBinds(0), BattleBindsSize);
 }
 
+static void InitInputState()
+{
+    GInputState.deviceCount = InputState::DefaultDeviceCount;
+    GInputState.deviceList = new RAWINPUTDEVICELIST[InputState::DefaultDeviceCount];
+}
+
 extern "C" __declspec(dllexport) unsigned int RunInitThread(void*)
 {
     // Prevent re-initialisation if injector run multiple times.
@@ -531,6 +573,7 @@ extern "C" __declspec(dllexport) unsigned int RunInitThread(void*)
     InitKeyBinds();
     InitRawInput();
     InitNotification();
+    InitInputState();
     SetNotification(u"Keyboard mod injected");
     return 1;
 }
