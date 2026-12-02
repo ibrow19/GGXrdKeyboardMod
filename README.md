@@ -1,4 +1,7 @@
 # Xrd Keyboard Mod
+[Video explanation/demonstration](https://www.youtube.com/watch?v=pPEavK05vaA)
+
+
 This mod adds functionality to the PC version of Guilty Gear Xrd Rev 2 to allow independently registering two keyboards and using them for different players in local versus.
 
 It solves the following issues present in the un-modded version of Xrd:
