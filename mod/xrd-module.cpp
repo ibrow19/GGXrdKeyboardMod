@@ -122,9 +122,19 @@ DWORD GetKeyBindOtherSideErrorInstruction()
     return GModuleBase + 0xbe09a5;
 }
 
-DWORD GetP2ControllerBindsMenu()
+DWORD GetControllerBindsMenu1()
+{
+    return GModuleBase + 0x1bfba80;
+}
+
+DWORD GetControllerBindsMenu2()
 {
     return GModuleBase + 0x1bfb8e0;
+}
+
+DWORD GetControllerBindsMenuPlayer(DWORD menu)
+{
+    return *(DWORD*)(menu + 0x8);
 }
 
 DWORD& GetJoystick2ValidFlag()

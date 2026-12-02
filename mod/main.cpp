@@ -411,7 +411,9 @@ DWORD Detourer::DetourUpdateInputs()
 
 void Detourer::DetourUpdateBattleBindsMenu(DWORD menuType)
 {
-    if ((DWORD)this == GetP2ControllerBindsMenu())
+    if (((DWORD)this == GetControllerBindsMenu1()
+     || (DWORD)this == GetControllerBindsMenu2())
+    && GetControllerBindsMenuPlayer((DWORD)this))
     {
         DWORD* p1Binds = GetBattleKeyBinds(0);
         DWORD* p2Binds = GetBattleKeyBinds(1);
@@ -445,11 +447,16 @@ void Detourer::DetourUpdateBattleBindsMenu(DWORD menuType)
 DWORD Detourer::DetourSetBattleBind()
 {
     DWORD returnVal;
-    DWORD p2Menu = GetP2ControllerBindsMenu();
-    // When handling p2 menu, use p2 inputs and swap in and out p2 binds.
-    if (p2Menu == (DWORD)this)
+
+    // Adjust input for which player this menu is for.
+    // We could simplify this condition without explicitly comparing to these
+    // to menus but I'm not 100% sure some other menus don't use this function.
+    DWORD menu1 = GetControllerBindsMenu1();
+    DWORD menu2 = GetControllerBindsMenu2();
+    if ((DWORD)this == GetControllerBindsMenu1()
+     || (DWORD)this == GetControllerBindsMenu2())
     {
-        activeKeyboard = 1;
+        activeKeyboard = !!GetControllerBindsMenuPlayer((DWORD)this);
     }
     else
     {
