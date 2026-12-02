@@ -477,7 +477,15 @@ DWORD Detourer::DetourGetKeyState(DWORD key)
         RegisteredKeyboard& keyboard = GInputState.keyboards[activeKeyboard];
         if (keyboard.handle)
         {
-            return keyboard.keyPresses[keyboard.activePressBuffer][key];
+            // Clear key states on a successful press for a key.
+            // Prevents cases where menu back button is bound as a battle bind
+            // exiting out of the menu after binding.
+            DWORD press = keyboard.keyPresses[keyboard.activePressBuffer][key];
+            if (press)
+            {
+                keyboard.keyStates[key] = 0;
+            }
+            return press;
         }
     }
     return 0;
