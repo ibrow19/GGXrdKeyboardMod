@@ -6,7 +6,7 @@ This mod adds functionality to the PC version of Guilty Gear Xrd Rev 2 to allow 
 
 It solves the following issues present in the un-modded version of Xrd:
 - With one keyboard and one controller connected it is not possible to play local versus mode as they both register as player 1
-- It is not possible to have two players with separate keyboards play against each other in local versus.
+- It is not possible to have two players with separate keyboards play against each other in local versus as all keyboards are considered the same input device.
 
 ## Using the mod
 ### Injection
