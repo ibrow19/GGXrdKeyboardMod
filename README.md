@@ -11,6 +11,8 @@ It solves the following issues present in the un-modded version of Xrd:
 - Open Guilty Gear Xrd.
 - Run GGXrdKeyboardModInjector.exe
 
+To automatically inject the mod when starting the game you can follow the [same steps as the replay takeover mod](https://github.com/ibrow19/GGXrdReplayTakeover#automatic-injection). You will probably need to do this to get the mod to work on Linux.
+
 ### Controls
 After the mod is active, a keyboard must be registered before it is used (there is no concept of a "main" keyboard that the game can automatically detect)
 - Enter - Register a keyboard
