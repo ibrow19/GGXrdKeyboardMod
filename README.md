@@ -12,6 +12,7 @@ It solves the following issues present in the un-modded version of Xrd:
 - Run GGXrdKeyboardModInjector.exe
 
 ### Controls
+After the mod is active, a keyboard must be registered before it is used (there is no concept of a "main" keyboard that the game can automatically detect)
 - Enter - Register a keyboard
 - Hold Esc - unregister a keyboard
 - Ctrl + Enter - swap a keyboard between player 1 and player 2 (only available when only one keyboard is connected)
