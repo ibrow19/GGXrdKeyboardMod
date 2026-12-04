@@ -28,3 +28,6 @@ When injecting you will get the following message to confirm successful injectio
 
 When registering a keyboard, unregistering a keyboard, or swapping a keyboard between players you will get a message similar to this to confirm the action:
 <img width="2558" height="1440" alt="image" src="https://github.com/user-attachments/assets/67396a22-87ca-41c7-bb32-9fc67dfaa136" />
+
+## Known Issues
+- The ability to register multiple keyboards currently does not work on Linux due to an issue with how Proton handles the windows RawInput API that the mod uses.
