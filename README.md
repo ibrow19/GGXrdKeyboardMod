@@ -22,6 +22,11 @@ After the mod is active, a keyboard must be registered before it is used (there 
 - Hold Esc - unregister a keyboard
 - Ctrl + Enter - swap a keyboard between player 1 and player 2 (only available when only one keyboard is connected)
 
+### Key binds
+In battle key binds for each keyboard can be selected from the "Button Settings (Battle)" menu anywhere you can access it (settings, versus screen, pause menu).
+
+For menu navigation, both keyboards use whatever binds are configured for player 1 in "Button Settings (Menu)".
+
 ### Examples
 When injecting you will get the following message to confirm successful injection:
 <img width="2560" height="1440" alt="image" src="https://github.com/user-attachments/assets/99f24658-54ba-47f7-9dcf-315c8262cf36" />
