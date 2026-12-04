@@ -23,7 +23,7 @@ After the mod is active, a keyboard must be registered before it is used (there 
 - Ctrl + Enter - swap a keyboard between player 1 and player 2 (only available when only one keyboard is connected)
 
 ### Key binds
-In battle key binds for each keyboard can be selected from the "Button Settings (Battle)" menu anywhere you can access it (settings, versus screen, pause menu).
+In battle key binds for each keyboard can be selected independently from the "Button Settings (Battle)" menu anywhere you can access it (settings, versus screen, pause menu).
 
 For menu navigation, both keyboards use whatever binds are configured for player 1 in "Button Settings (Menu)".
 
